@@ -110,7 +110,9 @@ button.item[disabled] { opacity: .5; cursor: not-allowed; }
 .askbody { margin: .6rem 0; overflow-wrap: anywhere; }
 .askfree { display: flex; gap: .4rem; margin: .6rem 0; }
 .askinput { flex: 1; min-width: 0; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: inherit; font: inherit; }
-.hl { background: rgba(124,58,237,.16); border-bottom: 2px solid #7c3aed; border-radius: 3px; cursor: pointer; padding: 0 1px; }
+/* il passo con una nota resta normale: si segnala solo l'inizio con 💬; colore solo al passaggio o con la nota aperta */
+.hl { background: none; color: inherit; border-radius: 3px; cursor: pointer; }
+.hl-first::before { content: '💬'; font-size: .8em; margin-right: .2em; }
 .hl:hover, .hl:focus-visible { background: rgba(124,58,237,.3); outline: none; }
 .hl.on { background: rgba(124,58,237,.38); }
 .notes { margin: 1.2rem 0; padding: .9rem 1.1rem; border: 1px solid var(--line); border-left: 4px solid #7c3aed; border-radius: 12px; background: var(--surface); }
@@ -1813,13 +1815,13 @@ function applyHighlights() {
     const key = String(n.src || '').replace(/\s+/g, '').toLowerCase(); let at = key ? flat.indexOf(key) : -1, len = key.length;
     for (let k = key.length - 40; at < 0 && k >= 40; k -= 40) { len = k; at = flat.indexOf(key.slice(0, k)); }
     if (at < 0) { orphans.push(n); return; }
-    const seg = new Map();
+    const seg = new Map(); let first = true;
     for (let i = at; i < at + len; i++) { const [nd, off] = map[i]; const s = seg.get(nd) || [off, off]; s[0] = Math.min(s[0], off); s[1] = Math.max(s[1], off); seg.set(nd, s); }
     seg.forEach((s, nd) => {
       if (!nd.parentNode || nd.parentNode.closest('.hl, summary')) return;
       let tn = nd; if (s[0] > 0) tn = nd.splitText(s[0]);
       if (s[1] - s[0] + 1 < tn.nodeValue.length) tn.splitText(s[1] - s[0] + 1);
-      const mk = document.createElement('mark'); mk.className = 'hl'; mk.dataset.n = n.id; mk.tabIndex = 0; mk.setAttribute('role', 'button'); mk.setAttribute('aria-label', 'Apri nota con Claude');
+      const mk = document.createElement('mark'); mk.className = first ? 'hl hl-first' : 'hl'; first = false; mk.dataset.n = n.id; mk.tabIndex = 0; mk.setAttribute('role', 'button'); mk.setAttribute('aria-label', 'Apri nota con Claude');
       tn.parentNode.replaceChild(mk, tn); mk.appendChild(tn);
     });
   });
