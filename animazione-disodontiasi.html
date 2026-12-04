@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patogenesi della disodontiasi del terzo molare inferiore</title>
+<style>
+  :root{
+    --bg:#f5f2ea; --card:#ffffff; --ink:#1d2433; --muted:#4a5568; --line:#d9d3c3;
+    --accent:#0b5cad; --accent-ink:#ffffff; --warn:#b3261e;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14171d; --card:#1d222b; --ink:#eef1f6; --muted:#b5bdcc; --line:#343b48; --accent:#6db3ff; --accent-ink:#0b1220; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-size:1.5rem;line-height:1.25;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .fig{padding:8px;background:#f6f1e7}
+  svg{display:block;width:100%;height:auto}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+  button{font:inherit;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+  button.primary{background:var(--accent);color:var(--accent-ink)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  :focus-visible{outline:3px solid #ff9f1c;outline-offset:2px}
+  .slider{flex:1 1 220px;display:flex;align-items:center;gap:10px}
+  .slider input{flex:1;min-height:44px;accent-color:var(--accent)}
+  .count{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .panel{padding:18px 20px}
+  .panel h2{font-size:1.25rem;margin:0 0 8px}
+  .panel h3{font-size:1rem;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .panel ul,.panel ol{margin:6px 0 0;padding-left:1.3em}
+  .panel li{margin:3px 0}
+  .legend li::marker{font-weight:700;color:var(--accent)}
+  details{margin-top:16px;padding:12px 16px}
+  summary{cursor:pointer;font-weight:600;min-height:32px}
+  details h3{font-size:1rem;margin:12px 0 2px}
+  details p{margin:0 0 6px}
+  .note{color:var(--muted);font-size:.92rem;margin-top:16px}
+
+  /* ---- animazione SVG ---- */
+  .crown{fill:#fffdf6;stroke:#7a6f58;stroke-width:3;stroke-linejoin:round}
+  .root{fill:#efe4c9;stroke:#7a6f58;stroke-width:3;stroke-linejoin:round}
+  .gum{fill:none;stroke:#e48c96;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+  #t8{transform-origin:0 70px;transition:transform 1s ease}
+  #ramus,#ramusGum{transition:transform 1s ease}
+  svg[data-step="0"]{--t8:translate(0px,74px) rotate(0deg);--ramus:translateX(0px)}
+  svg[data-step="1"]{--t8:translate(0px,44px) rotate(0deg);--ramus:translateX(-110px)}
+  svg[data-step="2"]{--t8:translate(20px,-6px) rotate(-30deg);--ramus:translateX(-110px)}
+  svg[data-step="3"],svg[data-step="4"],svg[data-step="5"],svg[data-step="6"]{--t8:translate(20px,-26px) rotate(-30deg);--ramus:translateX(-110px)}
+  #t8{transform:var(--t8)}
+  #ramus,#ramusGum{transform:var(--ramus)}
+  [data-show]{opacity:0;pointer-events:none;transition:opacity .7s ease}
+  [data-show].on{opacity:1}
+  .mk circle{fill:#0b5cad;stroke:#fff;stroke-width:3}
+  .mk text{fill:#fff;font:700 18px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+  .lab{font:600 20px system-ui,sans-serif;fill:#5c5238;text-anchor:middle}
+  .small{font:500 16px system-ui,sans-serif;fill:#6b6247}
+  @keyframes fall{0%{transform:translateY(-34px);opacity:0}25%{opacity:1}100%{transform:translateY(0);opacity:1}}
+  @keyframes wig{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:.8}}
+  .food circle{fill:#8a5a2b;animation:fall 2.4s ease-in infinite}
+  .food circle:nth-child(2){animation-delay:.6s}.food circle:nth-child(3){animation-delay:1.2s}.food circle:nth-child(4){animation-delay:1.8s}
+  .bact ellipse{fill:#3a8a4d;transform-box:fill-box;transform-origin:center;animation:wig 1.4s ease-in-out infinite}
+  .bact ellipse:nth-child(even){fill:#7a3f9d;animation-delay:.5s}
+  .halo{fill:#d62d20;animation:pulse 1.6s ease-in-out infinite}
+  .spread{fill:none;stroke:#c2410c;stroke-width:6;stroke-dasharray:12 9;stroke-linecap:round}
+  @media (prefers-reduced-motion: reduce){
+    #t8,#ramus,#ramusGum,[data-show]{transition:none}
+    .food circle,.bact ellipse,.halo{animation:none}
+    .halo{opacity:.5}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Patogenesi della disodontiasi del terzo molare inferiore</h1>
+  <p class="sub">Animazione schematica in 7 fasi: dalla mancanza di spazio alla pericoronarite e alle complicanze.</p>
+
+  <div class="card fig">
+    <svg id="fig" viewBox="0 0 800 480" role="img" aria-labelledby="figtitle" data-step="0">
+      <title id="figtitle">Schema della mandibola posteriore vista di lato</title>
+      <defs>
+        <g id="molar">
+          <path class="root" d="M-40,0 C-46,32 -36,62 -28,84 C-20,62 -10,30 -4,0 Z"/>
+          <path class="root" d="M4,0 C10,30 20,62 28,84 C36,62 46,32 40,0 Z"/>
+          <path class="crown" d="M-50,2 C-56,-30 -46,-62 -30,-66 C-20,-72 -12,-58 0,-62 C12,-58 20,-72 30,-66 C46,-62 56,-30 50,2 Z"/>
+        </g>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke"/></marker>
+      </defs>
+
+      <!-- osso -->
+      <path d="M0,300 H580 V470 H0 Z" fill="#e6d7b8"/>
+      <g id="ramus"><path d="M470,300 H580 L625,110 H1000 V470 H470 Z" fill="#e6d7b8"/></g>
+
+      <!-- terzo molare (8) -->
+      <g transform="translate(480,296)"><g id="t8"><use href="#molar"/></g></g>
+      <!-- secondo molare (7) -->
+      <g transform="translate(340,296)"><use href="#molar"/></g>
+      <!-- carie sul 7 -->
+      <g data-show="6"><circle cx="389" cy="268" r="10" fill="#2b1d16"/></g>
+
+      <!-- gengiva -->
+      <polyline class="gum" points="-10,293 470,293"/>
+      <g id="ramusGum"><polyline class="gum" points="470,293 580,293 625,112"/></g>
+
+      <!-- opercolo e processo infiammatorio -->
+      <g data-show="3 4 5 6">
+        <path d="M490,212 C468,208 446,216 436,234 C450,240 466,256 474,294 L494,294 Z" fill="#e48c96" stroke="#c4626f" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M452,244 C462,250 470,262 474,284 L486,284 L486,258 C474,250 462,244 452,244 Z" fill="#8b2c3a" opacity=".8"/>
+      </g>
+      <g data-show="5 6"><path d="M490,212 C468,208 446,216 436,234 C450,240 466,256 474,294 L494,294 Z" fill="#d62d20" opacity=".5"/>
+        <ellipse class="halo" cx="470" cy="252" rx="44" ry="40"/></g>
+
+      <!-- residui, batteri, pus -->
+      <g data-show="4 5 6" transform="translate(10,-12)">
+        <g class="food"><circle cx="448" cy="262" r="4"/><circle cx="458" cy="270" r="3.5"/><circle cx="452" cy="278" r="4"/><circle cx="466" cy="280" r="3"/></g>
+        <g class="bact"><ellipse cx="446" cy="270" rx="6" ry="3.2"/><ellipse cx="458" cy="262" rx="5" ry="3"/><ellipse cx="462" cy="276" rx="6" ry="3.2"/><ellipse cx="450" cy="283" rx="5" ry="3"/></g>
+      </g>
+      <g data-show="5 6"><circle cx="462" cy="250" r="5" fill="#f2c230"/><circle cx="470" cy="258" r="4" fill="#f2c230"/><circle cx="476" cy="246" r="3.5" fill="#f2c230"/></g>
+
+      <!-- diffusione infettiva -->
+      <g data-show="6"><path class="spread" d="M504,222 C540,196 560,172 572,132" marker-end="url(#arr)" stroke="#c2410c"/></g>
+
+      <!-- spazio retromolare -->
+      <g data-show="0">
+        <path d="M398,190 H603" stroke="#2f855a" stroke-width="5" stroke-dasharray="10 7" marker-start="url(#arr)" marker-end="url(#arr)"/>
+        <path d="M480,262 V214" stroke="#2f855a" stroke-width="5" stroke-dasharray="8 6" marker-end="url(#arr)" fill="none"/>
+      </g>
+      <g data-show="1">
+        <path d="M398,190 H492" stroke="#c0392b" stroke-width="5" stroke-dasharray="10 7" marker-start="url(#arr)" marker-end="url(#arr)"/>
+        <path d="M600,230 H560" stroke="#c0392b" stroke-width="5" marker-end="url(#arr)" fill="none"/>
+      </g>
+      <!-- ostacoli / contatto -->
+      <g data-show="2"><path d="M392,214 L396,254" stroke="#c0392b" stroke-width="5" marker-end="url(#arr)" fill="none"/>
+        <path d="M600,360 L548,340" stroke="#c0392b" stroke-width="5" marker-end="url(#arr)" fill="none"/></g>
+
+      <!-- etichette fisse -->
+      <text class="lab" x="340" y="214">7</text>
+      <text class="lab" x="452" y="258" data-show="0 1">8</text>
+      <text class="lab" x="418" y="196" data-show="2 3 4 5 6">8</text>
+      <text class="small" x="12" y="28">◄ Anteriore</text>
+      <text class="small" x="788" y="28" text-anchor="end">Ramo mandibolare ►</text>
+
+      <!-- marker numerati (legenda nel pannello) -->
+      <g class="mk" data-show="0"><line x1="548" y1="350" x2="516" y2="350" stroke="#0b5cad" stroke-width="3"/><g transform="translate(548,350)"><circle r="14"/><text>1</text></g><g transform="translate(488,160)"><circle r="14"/><text>2</text></g></g>
+      <g class="mk" data-show="1"><g transform="translate(430,160)"><circle r="14"/><text>1</text></g><g transform="translate(620,200)"><circle r="14"/><text>2</text></g></g>
+      <g class="mk" data-show="2"><line x1="380" y1="196" x2="394" y2="252" stroke="#0b5cad" stroke-width="3"/><g transform="translate(380,196)"><circle r="14"/><text>1</text></g><g transform="translate(614,372)"><circle r="14"/><text>2</text></g></g>
+      <g class="mk" data-show="3"><line x1="520" y1="190" x2="492" y2="226" stroke="#0b5cad" stroke-width="3"/><g transform="translate(520,190)"><circle r="14"/><text>1</text></g><line x1="548" y1="266" x2="472" y2="262" stroke="#0b5cad" stroke-width="3"/><g transform="translate(548,266)"><circle r="14"/><text>2</text></g></g>
+      <g class="mk" data-show="4"><line x1="410" y1="205" x2="452" y2="250" stroke="#0b5cad" stroke-width="3"/><g transform="translate(410,205)"><circle r="14"/><text>1</text></g><line x1="548" y1="266" x2="478" y2="258" stroke="#0b5cad" stroke-width="3"/><g transform="translate(548,266)"><circle r="14"/><text>2</text></g></g>
+      <g class="mk" data-show="5"><line x1="530" y1="200" x2="500" y2="232" stroke="#0b5cad" stroke-width="3"/><g transform="translate(530,200)"><circle r="14"/><text>1</text></g><line x1="410" y1="235" x2="456" y2="248" stroke="#0b5cad" stroke-width="3"/><g transform="translate(410,235)"><circle r="14"/><text>2</text></g></g>
+      <g class="mk" data-show="6"><line x1="372" y1="205" x2="388" y2="258" stroke="#0b5cad" stroke-width="3"/><g transform="translate(372,205)"><circle r="14"/><text>1</text></g><g transform="translate(592,150)"><circle r="14"/><text>2</text></g></g>
+    </svg>
+  </div>
+
+  <div class="controls" role="group" aria-label="Controlli dell'animazione">
+    <button type="button" id="prev">◄ Indietro</button>
+    <button type="button" id="play" class="primary">Pausa</button>
+    <button type="button" id="next">Avanti ►</button>
+    <label class="slider"><span class="count" id="count">Fase 1 di 7</span>
+      <input type="range" id="range" min="0" max="6" step="1" value="0" aria-label="Fase dell'animazione">
+    </label>
+  </div>
+
+  <section class="card panel" aria-labelledby="stepTitle">
+    <div id="live" aria-live="polite" aria-atomic="true">
+      <h2 id="stepTitle"></h2>
+      <p id="stepText"></p>
+      <h3>Nel disegno</h3>
+      <ol class="legend" id="stepLegend"></ol>
+      <h3>Da ricordare</h3>
+      <ul id="stepPoints"></ul>
+    </div>
+  </section>
+
+  <details class="card">
+    <summary>Descrizione testuale completa (alternativa all'animazione)</summary>
+    <div id="transcript"></div>
+  </details>
+
+  <p class="note">Schema semplificato a scopo didattico, non in scala. Il termine «disodontiasi» indica in generale le difficoltà di eruzione dentaria; qui è trattato il caso più frequente, il terzo molare inferiore. Verifica sempre i dettagli sul tuo testo di riferimento.</p>
+</main>
+
+<script>
+(function(){
+  var STEPS = [
+    { t:"Sviluppo fisiologico del germe",
+      x:"Il germe del terzo molare inferiore (dente del giudizio, «8») si forma nell'osso, nella regione retromolare, dietro il secondo molare («7»). Se tra il 7 e il ramo mandibolare c'è spazio sufficiente, il dente erutta lungo il proprio asse, di solito tra i 17 e i 25 anni, e si inserisce nell'arcata.",
+      l:["Germe del terzo molare, ancora dentro l'osso.","Spazio retromolare (tratteggio verde): sufficiente. La freccia indica la via di eruzione."],
+      p:["Eruzione fisiologica = spazio adeguato + asse corretto.","La disodontiasi è l'eruzione difficile o impedita di un dente."] },
+    { t:"Discrepanza osteo-dentale: spazio insufficiente",
+      x:"Secondo la teoria evolutiva più diffusa, nell'uomo moderno l'osso mascellare si è ridotto (dieta più morbida, minore stimolo masticatorio) senza una riduzione proporzionale dei denti. Lo spazio retromolare, tra la faccia distale del 7 e il margine anteriore del ramo, diventa minore dell'ingombro della corona del dente.",
+      l:["Spazio retromolare ridotto (tratteggio rosso).","Margine anteriore del ramo mandibolare spostato in avanti rispetto alla fase precedente (confronto schematico con un'arcata ridotta)."],
+      p:["La causa principale è la discrepanza tra dimensione dell'osso e dimensione del dente.","Il terzo molare inferiore è l'ultimo a erompere: è quello che più spesso resta senza spazio."] },
+    { t:"Deviazione dell'asse di eruzione",
+      x:"Il germe, non trovando spazio, si inclina. La posizione più frequente è la mesioangolare: la corona si appoggia sulla faccia distale del 7. Contribuiscono ostacoli locali come osso corticale denso e mucosa fibrosa che si oppongono all'eruzione.",
+      l:["Corona del 8 inclinata verso il 7, in contatto con la sua faccia distale.","Ostacolo osseo e mucoso che si oppone all'eruzione."],
+      p:["Altre inclinazioni possibili: verticale, orizzontale, distoangolare.","L'inclinazione spinge sul 7 e rende difficile la pulizia della zona."] },
+    { t:"Inclusione parziale e formazione dell'opercolo",
+      x:"Il dente emerge solo in parte (semi-incluso). Una porzione di corona resta coperta da un lembo di gengiva, l'opercolo, che sotto di sé delimita una tasca stretta e difficile da detergere con lo spazzolino.",
+      l:["Opercolo: lembo gengivale che ricopre parte della corona.","Tasca sotto l'opercolo, protetta e poco accessibile."],
+      p:["Dente incluso = completamente nell'osso; semincluso = in parte emerso, con comunicazione verso la bocca.","La tasca è la «porta d'ingresso» dei batteri."] },
+    { t:"Ristagno alimentare e colonizzazione batterica",
+      x:"Sotto l'opercolo si accumulano residui di cibo e placca. L'ambiente chiuso e povero di ossigeno favorisce la proliferazione di una flora mista con batteri anaerobi. Anche il trauma del dente antagonista, che morde sul lembo gengivale, favorisce l'irritazione.",
+      l:["Residui alimentari che cadono nella tasca.","Batteri (flora mista) che proliferano nella tasca."],
+      p:["Ristagno + anaerobi + trauma masticatorio = infiammazione.","La zona retromolare è difficile da pulire: per questo il quadro tende a ripetersi."] },
+    { t:"Pericoronarite acuta",
+      x:"L'infezione e il trauma scatenano la risposta infiammatoria: l'opercolo si arrossa e si gonfia e può comparire essudato purulento. Clinicamente si hanno dolore pulsante, spesso irradiato all'orecchio o alla gola, tumefazione, trisma (limitazione dell'apertura della bocca), disfagia e talvolta febbre e linfoadenopatia sottomandibolare.",
+      l:["Opercolo arrossato e tumefatto (alone rosso).","Pus nella tasca."],
+      p:["Pericoronarite = infiammazione dei tessuti molli attorno alla corona di un dente parzialmente erotto.","Può cronicizzare e dare episodi ricorrenti."] },
+    { t:"Evoluzione e complicanze",
+      x:"Se la causa non viene rimossa, il processo può diffondersi o danneggiare i denti vicini. Nella classificazione didattica si parla di accidenti: infettivi (ascesso, cellulite, osteite, diffusione agli spazi profondi del volto e del collo), mucosi (pericoronarite cronica o ricorrente), meccanici (carie distale e riassorbimento radicolare del 7), cistici (cisti follicolare) e nervosi (nevralgie riflesse).",
+      l:["Carie sulla faccia distale del 7, difficile da pulire e da vedere.","Diffusione dell'infezione verso gli spazi profondi lungo il ramo."],
+      p:["La terapia della causa è in genere l'estrazione del dente, valutata caso per caso.","Una diffusione agli spazi profondi è un'urgenza."] }
+  ];
+
+  var svg = document.getElementById('fig');
+  var shows = Array.prototype.slice.call(svg.querySelectorAll('[data-show]'));
+  var el = function(id){return document.getElementById(id)};
+  var prev=el('prev'), next=el('next'), play=el('play'), range=el('range'), count=el('count');
+  var live=el('live');
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cur = 0, timer = null, playing = false;
+
+  function fill(id, items, isHtml){
+    var n = el(id); n.textContent = '';
+    items.forEach(function(s){ var li=document.createElement('li'); li.textContent=s; n.appendChild(li); });
+  }
+  function render(n){
+    cur = n; var s = STEPS[n];
+    svg.setAttribute('data-step', n);
+    shows.forEach(function(g){
+      var on = g.getAttribute('data-show').split(' ').indexOf(String(n)) > -1;
+      g.classList.toggle('on', on);
+    });
+    el('figtitle').textContent = 'Schema della mandibola posteriore vista di lato. Fase ' + (n+1) + ' di 7: ' + s.t;
+    el('stepTitle').textContent = (n+1) + ' · ' + s.t;
+    el('stepText').textContent = s.x;
+    fill('stepLegend', s.l); fill('stepPoints', s.p);
+    count.textContent = 'Fase ' + (n+1) + ' di 7';
+    range.value = n;
+    range.setAttribute('aria-valuetext', 'Fase ' + (n+1) + ' di 7: ' + s.t);
+    prev.disabled = n === 0;
+    next.disabled = n === STEPS.length - 1;
+  }
+  function stop(){ playing=false; clearInterval(timer); timer=null; live.setAttribute('aria-live','polite'); play.textContent = (cur===STEPS.length-1) ? 'Riavvia' : 'Avvia'; }
+  function start(){
+    if (cur === STEPS.length-1) render(0);
+    playing = true; live.setAttribute('aria-live','off'); play.textContent = 'Pausa';
+    clearInterval(timer);
+    timer = setInterval(function(){
+      if (cur < STEPS.length-1) render(cur+1);
+      if (cur >= STEPS.length-1) stop();
+    }, 8000);
+  }
+  prev.onclick = function(){ stop(); render(Math.max(0,cur-1)); };
+  next.onclick = function(){ stop(); render(Math.min(STEPS.length-1,cur+1)); };
+  play.onclick = function(){ playing ? stop() : start(); };
+  range.oninput = function(){ stop(); render(+range.value); };
+
+  // trascrizione completa
+  var tr = el('transcript');
+  STEPS.forEach(function(s,i){
+    var h=document.createElement('h3'); h.textContent=(i+1)+'. '+s.t;
+    var p=document.createElement('p'); p.textContent=s.x;
+    tr.appendChild(h); tr.appendChild(p);
+  });
+
+  render(0);
+  if (reduce) { stop(); } else { start(); }
+})();
+</script>
+</body>
+</html>
