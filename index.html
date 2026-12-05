@@ -851,7 +851,9 @@ function planFor() {
   const days = [];
   for (let t = today; t < revStart; t += DAY) { const w = (new Date(t).getDay() + 6) % 7; if (c.days[w]) days.push(t); }
   const left = [];
-  ORDER.forEach(sid => S[sid].sections.forEach(sec => { if (!P.read[sid + ':' + sec.id]) left.push({ sid, sec, w: secW(sid, sec) }); }));
+  // Il piano si calcola come a inizio giornata: i capitoli segnati oggi restano al loro posto (spuntati),
+  // così segnarne uno non fa scivolare in avanti quelli dei giorni dopo. Da domani escono dal piano.
+  ORDER.forEach(sid => S[sid].sections.forEach(sec => { const r = P.read[sid + ':' + sec.id]; if (!r || r === today) left.push({ sid, sec, w: secW(sid, sec) }); }));
   const plan = days.map(t => ({ t, items: [] }));
   if (plan.length && left.length) {
     if (c.mode === 'seq') {
@@ -881,19 +883,19 @@ function viewPlan() {
       h('button', { type: 'button', class: c.mode === 'par' ? 'on' : '', 'aria-pressed': String(c.mode === 'par'), onclick: () => set('mode', 'par') }, 'In parallelo'))));
   const head = [h('div', { class: 'crumbs' }, h('a', { href: '#home' }, 'Home'), ' / Piano di studio'),
     h('h1', { class: 'page-title' }, 'Piano di studio'),
-    h('p', { class: 'lead' }, 'Inserisci la data dello scritto e i giorni in cui studi. I capitoli non ancora letti vengono divisi tra i giorni in proporzione alla loro lunghezza; gli ultimi giorni restano per il solo ripasso. «In sequenza» finisce una materia prima di passare alla successiva, «In parallelo» porta avanti tutte e cinque insieme. Quando segni un capitolo come letto il piano si ricalcola.'), form];
+    h('p', { class: 'lead' }, 'Inserisci la data dello scritto e i giorni in cui studi. I capitoli non ancora letti vengono divisi tra i giorni in proporzione alla loro lunghezza; gli ultimi giorni restano per il solo ripasso. «In sequenza» finisce una materia prima di passare alla successiva, «In parallelo» porta avanti tutte e cinque insieme. Quando segni un capitolo come letto resta al suo posto, spuntato; dal giorno dopo il piano si ricalcola sui capitoli che mancano.'), form];
   if (!p) return [head, h('div', { class: 'empty' }, 'Scegli la data dello scritto per vedere il piano.')];
   if (p.past) return [head, h('div', { class: 'empty' }, 'La data dello scritto è oggi o già passata. Scegline una futura.')];
   const tot = ORDER.reduce((a, sid) => a + S[sid].sections.length, 0);
   const dleft = Math.round((p.exam - p.today) / DAY);
   const row = x => { const k = x.sid + ':' + x.sec.id, done = !!P.read[k];
     return h('div', { class: 'item planrow' },
-      h('button', { class: 'check' + (done ? ' on' : ''), type: 'button', 'aria-pressed': String(done), 'aria-label': (done ? 'Studiato: ' : 'Segna come studiato: ') + x.sec.title, onclick: () => { if (P.read[k]) delete P.read[k]; else P.read[k] = 1; save(); route(true); } }, done ? '✓' : ''),
+      h('button', { class: 'check' + (done ? ' on' : ''), type: 'button', 'aria-pressed': String(done), 'aria-label': (done ? 'Studiato: ' : 'Segna come studiato: ') + x.sec.title, onclick: () => { if (P.read[k]) delete P.read[k]; else P.read[k] = dayStart(Date.now()); save(); route(true); } }, done ? '✓' : ''),
       h('a', { class: 't', href: '#' + x.sid + '-' + x.sec.id }, h('b', null, x.sec.title), h('div', { class: 'sub' }, S[x.sid].name + ' · ≈ ' + estMin([x]) + ' min'))); };
   const stats = h('div', { class: 'hero' }, h('div', { class: 'stats' },
     h('div', { class: 'stat' }, h('b', null, dleft), h('span', null, dleft === 1 ? 'giorno allo scritto' : 'giorni allo scritto')),
     h('div', { class: 'stat' }, h('b', null, p.plan.length), h('span', null, 'giorni di studio')),
-    h('div', { class: 'stat' }, h('b', null, (tot - p.left.length) + '/' + tot), h('span', null, 'capitoli studiati')),
+    h('div', { class: 'stat' }, h('b', null, ORDER.reduce((a, sid) => a + readStats(sid).done, 0) + '/' + tot), h('span', null, 'capitoli studiati')),
     h('div', { class: 'stat' }, h('b', null, p.rev), h('span', null, 'giorni di solo ripasso'))));
   if (!p.left.length) return [head, stats, h('div', { class: 'empty' }, 'Hai studiato tutti i capitoli. Da qui allo scritto: ripasso e simulazioni.'), h('div', { class: 'actions' }, h('a', { class: 'btn primary', href: '#ripasso' }, 'Ripasso di oggi'), h('a', { class: 'btn', href: '#simulazione' }, 'Simulazione'))];
   if (!p.plan.length) return [head, stats, h('div', { class: 'callout warn' }, h('b', null, 'Non restano giorni di studio'), 'Prima dei giorni di ripasso non c’è nessun giorno di studio. Riduci i giorni di solo ripasso o aggiungi giorni della settimana.')];
@@ -982,12 +984,13 @@ function viewHome() {
     h('div', { class: 'meter' }, meterRow('Corrette', dOk, dTot), meterRow('Tentate', dAns, dTot))));
   const td = planToday();
   const todayBox = td ? h('section', { class: 'today' }, h('div', { class: 'sub' }, 'Piano di oggi'),
-    td.items.length ? h('div', { class: 'list' }, td.items.map(x => h('a', { class: 'item', href: '#' + x.sid + '-' + x.sec.id }, h('span', { class: 't' }, h('b', null, x.sec.title), h('div', { class: 'sub' }, S[x.sid].name))))) : h('p', { style: 'margin:.2rem 0' }, td.off ? 'Oggi non è un giorno di studio nel tuo piano.' : 'Niente in programma oggi.'),
+    td.items.length ? h('div', { class: 'list' }, td.items.map(x => h('a', { class: 'item', href: '#' + x.sid + '-' + x.sec.id }, h('span', { class: 't' }, h('b', null, (P.read[x.sid + ':' + x.sec.id] ? '✓ ' : '') + x.sec.title), h('div', { class: 'sub' }, S[x.sid].name))))) : h('p', { style: 'margin:.2rem 0' }, td.off ? 'Oggi non è un giorno di studio nel tuo piano.' : 'Niente in programma oggi.'),
     h('a', { href: '#piano' }, 'Apri il piano')) : null;
   return [saveNag(), hero, todayBox, h('div', { class: 'grid' }, cards)];
 }
 
-let DSID = '', DSEL = new Set();
+let DSID = '', DSEL = new Set(), DSRC = '';
+const isMini = r => !!(r.db && DBM[r.n] && DBM[r.n].mini);
 function topicsFor(sid) {
   const out = S[sid].sections.map(sec => ({ key: sid + ':' + sec.id, title: sec.title.replace(/^\d+\.\s*/, ''), refs: secRefs(sid, sec), href: '#' + sid + '-' + sec.id }));
   const have = new Set(out.flatMap(t => t.refs.filter(r => r.db).map(r => r.n)));
@@ -1004,14 +1007,18 @@ function viewDomande() {
   const chip = (v, l) => h('button', { type: 'button', class: 'chip' + (DSID === v ? ' on' : ''), 'aria-pressed': String(DSID === v), onclick: () => { DSID = v; DSEL = new Set(); route(true); } }, l);
   let picker = null;
   if (DSID) {
-    const tops = topicsFor(DSID);
+    const keep = DSRC === 'non' ? r => !isMini(r) : DSRC === 'mini' ? isMini : () => true;
+    const tops = topicsFor(DSID).map(t => Object.assign({}, t, { refs: t.refs.filter(keep) })).filter(t => t.refs.length);
+    const src = (v, l) => h('button', { type: 'button', class: DSRC === v ? 'on' : '', 'aria-pressed': String(DSRC === v), onclick: () => { DSRC = v; route(true); } }, l);
     const sel = tops.filter(t => DSEL.has(t.key));
     const uniq = rr => { const seen = new Set(); return rr.filter(r => { const k = refKey(r); if (seen.has(k)) return false; seen.add(k); return true; }); };
     const pool = uniq((sel.length ? sel : tops).flatMap(t => t.refs));
     const work = pool.filter(needsWork), fresh = pool.filter(r => !P.q[refKey(r)]);
-    const label = sel.length ? sel.length + (sel.length === 1 ? ' argomento scelto' : ' argomenti scelti') : 'Tutti gli argomenti di ' + S[DSID].name;
+    const label = (sel.length ? sel.length + (sel.length === 1 ? ' argomento scelto' : ' argomenti scelti') : 'Tutti gli argomenti di ' + S[DSID].name) + (DSRC === 'non' ? ' · non Mininterno' : DSRC === 'mini' ? ' · solo Mininterno' : '');
     const start = (rr, t) => startQuiz(rr, t, '#domande', {});
-    picker = [h('h2', { class: 'h2s' }, 'Argomenti'),
+    picker = [h('div', { class: 'fld', style: 'margin:.2rem 0 .4rem' }, h('span', null, 'Fonte delle domande'),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Fonte delle domande' }, src('', 'Tutte'), src('non', 'Solo non Mininterno'), src('mini', 'Solo Mininterno'))),
+      h('h2', { class: 'h2s' }, 'Argomenti'),
       h('p', { class: 'lead' }, 'Spunta uno o più argomenti, poi scegli come rispondere. Senza spunte usi tutta la materia.'),
       h('div', { class: 'actions', style: 'margin:0 0 .6rem' },
         h('button', { class: 'btn', type: 'button', onclick: () => { DSEL = new Set(tops.map(t => t.key)); route(true); } }, 'Seleziona tutti'),
@@ -1170,7 +1177,7 @@ function viewSection(sid, secId) {
   setSubject(sid);
   const flagged = !!(P.flag || {})[key];
   const flagBtn = h('button', { class: 'btn' + (flagged ? ' flagon' : ''), 'aria-pressed': String(flagged), onclick: () => { P.flag = P.flag || {}; if (P.flag[key]) delete P.flag[key]; else P.flag[key] = Date.now(); save(); route(true); } }, flagged ? '⚑ Da rivedere' : '⚐ Segna da rivedere');
-  const toggle = h('button', { class: 'btn' + (done ? ' good' : ''), onclick: () => { if (P.read[key]) delete P.read[key]; else P.read[key] = 1; save(); route(true); } }, done ? '✓ Studiato' : 'Ho studiato questo capitolo');
+  const toggle = h('button', { class: 'btn' + (done ? ' good' : ''), onclick: () => { if (P.read[key]) delete P.read[key]; else P.read[key] = dayStart(Date.now()); save(); route(true); } }, done ? '✓ Studiato' : 'Ho studiato questo capitolo');
   const body = renderBlocks(sec.blocks);
   const pars = sec.blocks.filter(b => b.t === 'h2').map(b => b.x);
   const practice = practiceBox(sid, sec);
