@@ -1788,7 +1788,8 @@ function askOpen(kind, instruction, free) {
 }
 function askBar() {
   let bar = document.getElementById('askbar');
-  if (!SAMPLE || document.getElementById('askpanel')) { if (bar) bar.remove(); return; }
+  const own = isOwner && sharedDb; // il proprietario può anche aggiungere testo suo
+  if ((!SAMPLE && !own) || document.getElementById('askpanel')) { if (bar) bar.remove(); return; }
   const sel = window.getSelection();
   const txt = sel && !sel.isCollapsed ? sel.toString().replace(/\s+/g, ' ').trim() : '';
   const node = sel && sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
@@ -1799,12 +1800,47 @@ function askBar() {
   askText = txt.slice(0, 3000); askCtx = { sid: m[1], secId: sec.id, subject: s.name, title: sec.title };
   if (bar) return;
   bar = h('div', { id: 'askbar', class: 'askbar', role: 'toolbar', 'aria-label': 'Chiedi a Claude' },
-    h('span', { class: 'asklab' }, 'Claude:'),
-    ASKS.map(([k, ins]) => h('button', { class: 'btn', onclick: () => askOpen(k, ins) }, k)),
-    h('button', { class: 'btn primary', onclick: () => askOpen('Domanda libera', '', true) }, 'Chiedi…'));
+    SAMPLE ? [h('span', { class: 'asklab' }, 'Claude:'),
+      ASKS.map(([k, ins]) => h('button', { class: 'btn', onclick: () => askOpen(k, ins) }, k)),
+      h('button', { class: 'btn primary', onclick: () => askOpen('Domanda libera', '', true) }, 'Chiedi…')] : null,
+    own ? h('button', { class: 'btn', onclick: () => noteWrite() }, '✏️ Aggiungi testo') : null);
   bar.addEventListener('pointerdown', e => e.preventDefault());
   bar.addEventListener('mousedown', e => e.preventDefault());
   document.body.append(bar);
+}
+// Testo scritto dal proprietario sul passo selezionato (o modifica di uno già scritto):
+// diventa una nota come quelle di Claude e si pubblica subito per tutti.
+function noteWrite(sid, secId, old) {
+  if (!isOwner || !sharedDb) return;
+  const k = old ? sid + ':' + secId : askCtx && askCtx.sid + ':' + askCtx.secId, src = old ? old.src : askText;
+  if (!k || !src) return;
+  askClose(); noteClose();
+  const ta = h('textarea', { class: 'askinput', rows: 8, placeholder: 'Compare su questo passo, visibile a tutti. **grassetto**, elenchi con «- »', 'aria-label': 'Testo da aggiungere' });
+  ta.value = old ? old.text : '';
+  const status = h('div', { class: 'sub' });
+  const saveBtn = h('button', { class: 'btn primary', onclick: async () => {
+    const text = ta.value.trim();
+    if (!text) { status.textContent = 'Scrivi prima il testo.'; return; }
+    P.notes = P.notes || {}; const list = (P.notes[k] = P.notes[k] || []);
+    let n = old && list.find(y => y.id === old.id);
+    if (!n) { n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), kind: 'Testo aggiunto', src: src.slice(0, 2000), text }; list.push(n); }
+    n.text = text; save();
+    const [s1, s2] = k.split(':'), pid = n.pub || (s1 + '-' + s2 + '-' + n.id).replace(/[^\w-]/g, '-');
+    saveBtn.disabled = true; status.textContent = 'Pubblico…';
+    try {
+      await sharedDb.doc(SHARED + '/' + pid).set({ page: s1, section: s2, text: n.src, q: n.kind, a: n.text, t: Date.now() });
+      n.pub = pid; save(); askClose(); route(true);
+    } catch (e) {
+      saveBtn.disabled = false;
+      status.textContent = 'Salvato in questo browser, ma la pubblicazione non è riuscita: aprilo e usa «🌐 Pubblica per tutti».';
+    }
+  } }, '📌 Salva e pubblica');
+  const panel = h('div', { id: 'askpanel', class: 'askpanel', role: 'dialog', 'aria-label': 'Aggiungi testo' },
+    h('div', { class: 'askhead' }, h('b', null, old ? 'Modifica il testo aggiunto' : 'Aggiungi testo'), h('button', { class: 'btn', onclick: askClose, 'aria-label': 'Chiudi' }, '✕')),
+    h('blockquote', { class: 'askquote' }, src.length > 220 ? src.slice(0, 220) + '…' : src),
+    ta, status, h('div', { class: 'actions' }, saveBtn));
+  document.body.append(panel);
+  ta.focus();
 }
 let askTimer = null;
 document.addEventListener('selectionchange', () => { clearTimeout(askTimer); askTimer = setTimeout(askBar, 250); });
@@ -1824,6 +1860,7 @@ function noteOpen(sid, sec, n, mk) {
       h('div', { class: 'askbody' }, askMd(x.text)),
       h('div', { class: 'actions' },
         x.shared ? null : h('button', { class: 'btn', onclick: () => { P.notes[sid + ':' + sec.id] = (P.notes[sid + ':' + sec.id] || []).filter(y => y.id !== x.id); save(); noteClose(); route(true); } }, 'Elimina nota'),
+        !x.shared && x.kind === 'Testo aggiunto' && isOwner && sharedDb ? h('button', { class: 'btn', onclick: () => noteWrite(sid, sec.id, x) }, '✏️ Modifica') : null,
         isOwner && sharedDb ? h('button', { class: 'btn', onclick: e => pubToggle(sid, sec.id, x, e.target) },
           x.shared || x.pub ? '🚫 Ritira dalla pagina pubblica' : '🌐 Pubblica per tutti') : null,
         !x.shared && x.pub ? h('span', { class: 'sub' }, 'Visibile a tutti') : null))));
