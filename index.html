@@ -1526,11 +1526,13 @@ const SSYN = [
 ];
 const SSYNOF = new Map();
 SSYN.forEach(g => { const n = g.map(SNORM); n.forEach(k => SSYNOF.set(k, [...new Set([...(SSYNOF.get(k) || []), ...n])])); });
-const sAlt = a => /\s/.test(a) ? SREESC(a) : a.length <= 3 ? '(?<![a-z0-9])' + SREESC(a) + '(?![a-z0-9])' : SREESC(SSTEM(a)) + '[a-z0-9]*';
+// Termini ancorati all'inizio di parola ("laterale" non trova "collaterale").
+const SB = '(?<![a-z0-9])';
+const sAlt = a => /\s/.test(a) ? SB + SREESC(a) : a.length <= 3 ? SB + SREESC(a) + '(?![a-z0-9])' : SB + SREESC(SSTEM(a)) + '[a-z0-9]*';
 function sParse(q) {
   const terms = [], excl = [];
   for (const m of SNORM(q).matchAll(/"([^"]+)"|(-?)([^\s"]+)/g)) {
-    if (m[1]) { if (m[1].trim()) terms.push({ re: new RegExp(SREESC(m[1].trim()), 'g') }); continue; }
+    if (m[1]) { if (m[1].trim()) terms.push({ re: new RegExp(SB + SREESC(m[1].trim()), 'g') }); continue; }
     const w = m[3].replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
     if (!w) continue;
     (m[2] ? excl : terms).push({ re: new RegExp((SSYNOF.get(w) || [w]).map(sAlt).join('|'), 'g') });
@@ -1539,6 +1541,25 @@ function sParse(q) {
 }
 const sHas = (re, s) => { re.lastIndex = 0; return re.test(s); };
 const sCount = (re, s) => { re.lastIndex = 0; return (s.match(re) || []).length; };
+// Occorrenze valide: con un solo termine tutte; con più termini solo quelle che stanno
+// in un gruppo dove compaiono tutti i termini entro SNEAR parole di distanza.
+const SNEAR = 7;
+function sNear(nrm, terms) {
+  const ms = [];
+  terms.forEach((t, i) => { t.re.lastIndex = 0; for (const m of nrm.matchAll(t.re)) if (m[0]) ms.push({ s: m.index, e: m.index + m[0].length, t: i }); });
+  ms.sort((a, b) => a.s - b.s);
+  if (terms.length < 2 || !ms.length) return ms;
+  const wre = /[a-z0-9]+/g; let w = 0, k = 0, m;
+  while (k < ms.length && (m = wre.exec(nrm))) { while (k < ms.length && ms[k].s < m.index + m[0].length) ms[k++].w = w; w++; }
+  while (k < ms.length) ms[k++].w = w;
+  const ok = new Set();
+  for (let i = 0; i < ms.length; i++) {
+    const seen = new Set(); let j = i;
+    for (; j < ms.length && ms[j].w - ms[i].w <= SNEAR; j++) seen.add(ms[j].t);
+    if (seen.size === terms.length) for (let x = i; x < j; x++) ok.add(ms[x]);
+  }
+  return ms.filter(x => ok.has(x));
+}
 function buildIndex() {
   INDEX = [];
   ORDER.forEach(sid => S[sid].sections.forEach(sec => {
@@ -1556,26 +1577,25 @@ function sSearch(q) {
   const list = [];
   INDEX.forEach(e => {
     if (!terms.every(t => sHas(t.re, e.n)) || excl.some(t => sHas(t.re, e.n))) return;
+    const near = terms.length > 1 ? sNear(e.n, terms).length : 0;
+    if (terms.length > 1 && !near) return;
     const inT = terms.filter(t => sHas(t.re, e.nt)).length;
-    list.push({ e, score: inT * 15 + terms.reduce((a, t) => a + Math.min(sCount(t.re, e.n), 20), 0) + (e.kind === 'sezione' ? 3 : 0) });
+    list.push({ e, score: inT * 15 + (terms.length > 1 ? Math.min(near, 20 * terms.length) : Math.min(sCount(terms[0].re, e.n), 20)) + (e.kind === 'sezione' ? 3 : 0) });
   });
   list.sort((x, y) => y.score - x.score);
   return { terms, list };
 }
 function sMark(orig, nrm, terms) {
-  const spans = [];
-  terms.forEach(t => { for (const m of nrm.matchAll(t.re)) if (m[0]) spans.push([m.index, m.index + m[0].length]); });
-  spans.sort((a, b) => a[0] - b[0]);
+  const spans = sNear(nrm, terms);
   const out = []; let p = 0;
-  spans.forEach(([s, e]) => { if (s < p) return; out.push(orig.slice(p, s), h('mark', null, orig.slice(s, e))); p = e; });
+  spans.forEach(({ s, e }) => { if (s < p) return; out.push(orig.slice(p, s), h('mark', null, orig.slice(s, e))); p = e; });
   out.push(orig.slice(p));
   return out;
 }
 function sSnip(e, terms) {
   if (e.text.length !== e.n.length) return e.text.slice(0, 180);
-  let i = -1;
-  terms.forEach(t => { t.re.lastIndex = 0; const m = t.re.exec(e.n); if (m && (i < 0 || m.index < i)) i = m.index; });
-  if (i < 0) i = 0;
+  const first = sNear(e.n, terms)[0];
+  const i = first ? first.s : 0;
   let a = Math.max(0, i - 70); if (a) a = e.text.indexOf(' ', a) + 1 || a;
   const b = Math.min(e.text.length, i + 140);
   return [a ? '…' : '', ...sMark(e.text.slice(a, b), e.n.slice(a, b), terms), b < e.text.length ? '…' : ''];
@@ -1624,7 +1644,7 @@ function viewSearch(q) {
   return [h('div', { class: 'crumbs' }, h('a', { href: '#home' }, 'Home'), ' / Ricerca'),
     h('h1', { class: 'page-title' }, 'Risultati per “' + q + '”'),
     h('p', { class: 'lead' }, f.length + ' risultati' + (pages > 1 ? ' · pagina ' + SPAGE + ' di ' + pages : '')),
-    h('p', { class: 'shelp' }, 'Suggerimenti: "frase esatta" tra virgolette · -parola per escluderla · sigle (MRONJ, OSAS, ATM, HPV) e sinonimi trovano anche la forma estesa · singolare e plurale sono equivalenti · il tasto / porta alla ricerca.'),
+    h('p', { class: 'shelp' }, 'Suggerimenti: "frase esatta" tra virgolette · -parola per escluderla · sigle (MRONJ, OSAS, ATM, HPV) e sinonimi trovano anche la forma estesa · singolare e plurale sono equivalenti · con più parole contano solo i punti in cui compaiono tutte a non più di 7 parole l\'una dall\'altra · il tasto / porta alla ricerca.'),
     list.length ? h('div', { class: 'chips-s' }, [chip('tutti', 'Tutti', list.length), chip('sez', 'Sezioni', list.length - counts.aff), chip('aff', 'Affermazioni', counts.aff)].concat(ORDER.filter(s => counts[s]).map(s => chip(s, S[s].name, counts[s])))) : null,
     f.length ? h('div', { class: 'list' }, f.slice((SPAGE - 1) * PER, SPAGE * PER).map(x => h('a', { class: 'item', href: '#' + x.e.sid + '-' + x.e.sec.id, style: 'border-left:4px solid ' + S[x.e.sid].color, onclick: () => { SHL = q; } }, h('span', { class: 't' }, h('b', null, S[x.e.sid].name + ' · ' + x.e.sec.title), h('div', { class: 'sub' }, sSnip(x.e, terms))))))
       : h('div', { class: 'empty' }, sug ? ['Nessun risultato. Forse cercavi: ', h('a', { href: '#cerca', onclick: ev => { ev.preventDefault(); runSearch(sug); } }, sug)] : 'Nessun risultato. Prova con una parola sola.'),
@@ -1657,13 +1677,14 @@ function sAfterRoute(hash) {
   const walker = document.createTreeWalker($app, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentElement.closest('script, style, mark, button, .crumbs') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
   const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
   const marks = [];
-  nodes.forEach(node => {
-    const text = node.nodeValue, n = SNORM(text);
-    if (n.length !== text.length) return;
-    const spans = [];
-    terms.forEach(t => { for (const m of n.matchAll(t.re)) if (m[0]) spans.push([m.index, m.index + m[0].length]); });
+  // Testo di tutti i nodi in una stringa: la distanza fra le parole vale anche fra nodi diversi.
+  const starts = []; let all = '';
+  nodes.forEach(node => { const t = node.nodeValue, n = SNORM(t); starts.push(all.length + 1); all += ' ' + (n.length === t.length ? n : ' '.repeat(t.length)); });
+  const found = sNear(all, terms);
+  nodes.forEach((node, ni) => {
+    const text = node.nodeValue, a0 = starts[ni], z = a0 + text.length;
+    const spans = found.filter(x => x.s >= a0 && x.e <= z).map(x => [x.s - a0, x.e - a0]);
     if (!spans.length) return;
-    spans.sort((a, b) => a[0] - b[0]);
     const frag = document.createDocumentFragment(); let p = 0;
     spans.forEach(([s, e]) => { if (s < p) return; frag.append(text.slice(p, s)); const mk = h('mark', { class: 'shl' }, text.slice(s, e)); frag.append(mk); marks.push(mk); p = e; });
     frag.append(text.slice(p)); node.replaceWith(frag);
