@@ -102,6 +102,8 @@ button.item[disabled] { opacity: .5; cursor: not-allowed; }
 .animframe { display: block; width: 100%; height: 1100px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .askbar { position: fixed; left: 10px; right: 76px; bottom: 12px; z-index: 60; display: flex; gap: .4rem; align-items: center; overflow-x: auto; padding: .45rem .6rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 .askbar .btn { white-space: nowrap; padding: .35rem .7rem; font-size: .85rem; }
+.modbar { right: 10px; z-index: 95; flex-wrap: wrap; }
+.tc-editing { outline: 2px dashed #d9a400; outline-offset: 6px; border-radius: 4px; }
 .asklab { font-size: .75rem; font-weight: 700; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
 .askpanel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 78vh; overflow-y: auto; padding: 1rem 1.1rem 1.2rem; background: var(--surface); border-top: 3px solid var(--s); box-shadow: 0 -8px 30px rgba(0,0,0,.25); border-radius: 16px 16px 0 0; }
 @media (min-width: 900px) { .askpanel { left: 50%; right: auto; width: 720px; transform: translateX(-50%); } }
@@ -472,16 +474,110 @@ const SHARED = 'spiegazioni';
 const BTAG = '<scr' + 'ipt type="application/json" id="spiegazioni-testo">', ETAG = '</scr' + 'ipt>';
 const BAKED_RE = new RegExp('<scr' + 'ipt type="application\\/json" id="spiegazioni-testo">[\\s\\S]*?<\\/scr' + 'ipt>');
 let sharedDb = null, isOwner = false, artifactCap = null, pubList = [], bakedList = [];
-const pickPub = p => ({ id: p.id, page: p.page, section: p.section, text: p.text, q: p.q || '', a: p.a, t: p.t || 0 });
+const pickPub = p => Object.assign({ id: p.id, page: p.page, section: p.section, text: p.text, q: p.q || '', a: p.a, t: p.t || 0 }, p.k ? { k: p.k } : null);
 // Spiegazioni pubbliche di una sezione, nella stessa forma delle note locali (sola lettura).
 function pubNotes(sid, secId) {
   const all = new Map(bakedList.map(p => [p.id, p]));
   pubList.forEach(p => all.set(p.id, p));
   const mie = new Set(Object.values(P.notes || {}).flat().map(n => n.pub).filter(Boolean));
   return [...all.values()]
-    .filter(p => p.page === sid && p.section === secId && typeof p.text === 'string' && typeof p.a === 'string' && !(isOwner && mie.has(p.id)))
+    .filter(p => p.k !== 'mod' && p.page === sid && p.section === secId && typeof p.text === 'string' && typeof p.a === 'string' && !(isOwner && mie.has(p.id)))
     .sort((a, b) => (a.t || 0) - (b.t || 0))
     .map(p => ({ id: 'pub:' + p.id, pubId: p.id, t: p.t || 0, kind: p.q || 'Spiegazione pubblicata', src: p.text, text: p.a, shared: true }));
+}
+/* ---------- modifica diretta del testo (solo proprietario) ----------
+   Il testo di un capitolo è un elenco di blocchi (quelli di renderBlocks). Una modifica è un elenco di pezzi
+   {at, after, del, ins}: dal blocco n. at si tolgono i blocchi con le impronte del e si mettono i blocchi
+   ins (HTML); after è l'impronta del blocco precedente. Se il testo originale cambia e le impronte non
+   tornano più, il pezzo non si applica. Si salvano in "spiegazioni" con k:'mod' e si inseriscono nel testo
+   come le spiegazioni. */
+let MODEDIT = null, MODCUR = null;
+function fnv(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36) + '.' + s.length.toString(36); }
+function modEl(html) {
+  const t = document.createElement('template'); t.innerHTML = String(html);
+  t.content.querySelectorAll('script, style, iframe, object, embed, link, meta, base').forEach(e => e.remove());
+  t.content.querySelectorAll('*').forEach(e => Array.from(e.attributes).forEach(a => {
+    if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value) || a.name === 'contenteditable') e.removeAttribute(a.name);
+  }));
+  return t.content.firstElementChild;
+}
+function modsOf(sid, secId) {
+  let rec = null; // la versione nel db, se c'è, prevale su quella inserita nel testo
+  bakedList.concat(pubList).forEach(p => { if (p.k === 'mod' && p.page === sid && p.section === secId) rec = p; });
+  try { const l = rec ? JSON.parse(rec.a) : []; return Array.isArray(l) ? l : []; } catch (e) { return []; }
+}
+function modApply(sid, secId, els) {
+  const hs = els.map(e => fnv(e.outerHTML)), out = els.slice();
+  MODCUR = { els, hs };
+  // dal fondo: i pezzi non si sovrappongono, quindi gli indici di quelli prima restano validi
+  modsOf(sid, secId).filter(k => k && Array.isArray(k.del) && Array.isArray(k.ins) && k.at >= 0 && k.at + k.del.length <= els.length)
+    .sort((x, y) => y.at - x.at).forEach(k => {
+      if ((k.at ? hs[k.at - 1] : null) !== (k.after == null ? null : k.after) || k.del.some((v, j) => hs[k.at + j] !== v)) return;
+      const nodes = k.ins.map(modEl).filter(Boolean);
+      nodes.forEach(n => { n.dataset.mod = '1'; });
+      out.splice(k.at, k.del.length, ...nodes);
+    });
+  return out;
+}
+function modClean(e) {
+  const x = e.cloneNode(true);
+  [x].concat(Array.from(x.querySelectorAll('*'))).forEach(y => { y.removeAttribute('contenteditable'); y.removeAttribute('data-mod'); });
+  return x.outerHTML;
+}
+// Confronta il riquadro con i blocchi originali: quelli intatti fanno da punti fermi.
+function modHunks(box) {
+  const C = MODCUR, idx = new Map(C.els.map((e, i) => [e, i])), before = MODEDIT.before;
+  Array.from(box.childNodes).forEach(n => { if (n.nodeType === 3 && n.data.trim()) { const p = document.createElement('p'); box.replaceChild(p, n); p.append(n); } });
+  const hunks = []; let p = 0, ins = [];
+  const flush = i => { if (i > p || ins.length) hunks.push({ at: p, after: p ? C.hs[p - 1] : null, del: C.hs.slice(p, i), ins }); ins = []; p = i + 1; };
+  Array.from(box.children).forEach(e => {
+    const i = idx.get(e);
+    if (i !== undefined && i >= p && before.get(e) === e.outerHTML) flush(i);
+    else if (e.textContent.trim() || e.matches('hr, img, svg, figure, table') || e.querySelector('img, svg')) ins.push(modClean(e));
+  });
+  flush(C.els.length);
+  return hunks;
+}
+function modEnd() { const b = document.getElementById('modbar'); if (b) b.remove(); MODEDIT = null; }
+function modStart() {
+  if (!isOwner || !sharedDb || !askCtx || MODEDIT) return;
+  askClose(); noteClose();
+  const sel = window.getSelection(); if (sel) sel.removeAllRanges();
+  // il capitolo si ridisegna senza note evidenziate né parole collegate ai quesiti, poi diventa scrivibile
+  MODEDIT = { sid: askCtx.sid, secId: askCtx.secId, hash: location.hash };
+  route(true);
+  const box = document.querySelector('.reader .tc-text');
+  if (!box) { modEnd(); return; }
+  MODEDIT.box = box;
+  MODEDIT.before = new Map(Array.from(box.children).map(e => [e, e.outerHTML]));
+  box.contentEditable = 'true'; box.classList.add('tc-editing');
+  const msg = h('span', { class: 'sub', 'aria-live': 'polite' });
+  const save = async (hunks, btn) => {
+    const id = ('mod-' + MODEDIT.sid + '-' + MODEDIT.secId).replace(/[^\w-]/g, '-');
+    const rec = { page: MODEDIT.sid, section: MODEDIT.secId, text: '', q: '', a: JSON.stringify(hunks), t: Date.now(), k: 'mod' };
+    btn.disabled = true; msg.textContent = '⏳ Pubblico…';
+    try { await sharedDb.doc(SHARED + '/' + id).set(rec); }
+    catch (e) {
+      btn.disabled = false;
+      msg.textContent = e && (e.code === 'not_writer' || e.code === 'invalid_argument') ? 'Solo il proprietario può salvare' : 'Non salvato: riprova';
+      return;
+    }
+    pubList = pubList.filter(p => p.id !== id).concat([Object.assign({ id }, rec)]);
+    modEnd(); route(true);
+  };
+  let armato = false;
+  const bar = h('div', { id: 'modbar', class: 'askbar modbar', role: 'toolbar', 'aria-label': 'Modifica del testo' },
+    h('span', { class: 'asklab' }, '📝 Scrivi o cancella nel riquadro tratteggiato'),
+    h('button', { class: 'btn primary', onclick: e => save(modHunks(box), e.currentTarget) }, '💾 Salva e pubblica'),
+    h('button', { class: 'btn', onclick: e => {
+      const b = e.currentTarget;
+      if (!armato) { armato = true; b.textContent = 'Clicca di nuovo: torna il testo originale'; setTimeout(() => { armato = false; b.textContent = '↺ Testo originale'; }, 4000); return; }
+      save([], b);
+    } }, '↺ Testo originale'),
+    h('button', { class: 'btn', onclick: () => { modEnd(); route(true); } }, 'Annulla'),
+    msg);
+  bar.addEventListener('mousedown', e => e.preventDefault()); // il cursore resta nel testo
+  document.body.append(bar);
 }
 function notesOf(sid, secId) { return ((P.notes || {})[sid + ':' + secId] || []).concat(pubNotes(sid, secId)); }
 
@@ -1178,7 +1274,8 @@ function viewSection(sid, secId) {
   const flagged = !!(P.flag || {})[key];
   const flagBtn = h('button', { class: 'btn' + (flagged ? ' flagon' : ''), 'aria-pressed': String(flagged), onclick: () => { P.flag = P.flag || {}; if (P.flag[key]) delete P.flag[key]; else P.flag[key] = Date.now(); save(); route(true); } }, flagged ? '⚑ Da rivedere' : '⚐ Segna da rivedere');
   const toggle = h('button', { class: 'btn' + (done ? ' good' : ''), onclick: () => { if (P.read[key]) delete P.read[key]; else P.read[key] = dayStart(Date.now()); save(); route(true); } }, done ? '✓ Studiato' : 'Ho studiato questo capitolo');
-  const body = renderBlocks(sec.blocks);
+  const modding = MODEDIT && MODEDIT.sid === sid && MODEDIT.secId === sec.id;
+  const body = h('div', { class: 'tc-text' }, modApply(sid, sec.id, renderBlocks(sec.blocks)));
   const pars = sec.blocks.filter(b => b.t === 'h2').map(b => b.x);
   const practice = practiceBox(sid, sec);
   const nterm = (sec.terms || []).length;
@@ -1188,7 +1285,7 @@ function viewSection(sid, secId) {
   const toc = pars.length > 1 ? h('nav', { class: 'toc', 'aria-label': 'Paragrafi del capitolo' }, h('b', null, 'In questo capitolo'),
     h('ol', null, pars.map((t, i) => h('li', null, h('a', { href: '#', onclick: e => { e.preventDefault(); scrollToId('par' + i); const el = document.getElementById('par' + i); if (el) el.focus({ preventScroll: true }); } }, t))))) : null;
   const article = h('article', { class: 'reader' }, h('h2', null, sec.title), top, toc, body);
-  linkTerms(article, sid, sec);
+  if (!modding) linkTerms(article, sid, sec);
   return [h('div', { class: 'crumbs' }, h('a', { href: '#home' }, 'Home'), ' / ', h('a', { href: '#' + sid + '-studia' }, s.name), ' / ', sec.title),
     article, practice,
     h('div', { class: 'pager' },
@@ -1789,6 +1886,7 @@ function askOpen(kind, instruction, free) {
 function askBar() {
   let bar = document.getElementById('askbar');
   const own = isOwner && sharedDb; // il proprietario può anche aggiungere testo suo
+  if (MODEDIT) { if (bar) bar.remove(); return; }
   if ((!SAMPLE && !own) || document.getElementById('askpanel')) { if (bar) bar.remove(); return; }
   const sel = window.getSelection();
   const txt = sel && !sel.isCollapsed ? sel.toString().replace(/\s+/g, ' ').trim() : '';
@@ -1803,7 +1901,8 @@ function askBar() {
     SAMPLE ? [h('span', { class: 'asklab' }, 'Claude:'),
       ASKS.map(([k, ins]) => h('button', { class: 'btn', onclick: () => askOpen(k, ins) }, k)),
       h('button', { class: 'btn primary', onclick: () => askOpen('Domanda libera', '', true) }, 'Chiedi…')] : null,
-    own ? h('button', { class: 'btn', onclick: () => noteWrite() }, '✏️ Aggiungi testo') : null);
+    own ? h('button', { class: 'btn', onclick: () => noteWrite() }, '✏️ Aggiungi testo') : null,
+    own ? h('button', { class: 'btn', onclick: () => modStart() }, '📝 Modifica il testo') : null);
   bar.addEventListener('pointerdown', e => e.preventDefault());
   bar.addEventListener('mousedown', e => e.preventDefault());
   document.body.append(bar);
@@ -1867,6 +1966,7 @@ function noteOpen(sid, sec, n, mk) {
   document.body.append(panel);
 }
 function applyHighlights() {
+  if (MODEDIT) return;
   const m = location.hash.match(/^#([a-z]+)-(\w+)$/); if (!m || !S[m[1]]) return;
   const sid = m[1], sec = S[sid].sections.find(x => x.id === m[2]); if (!sec) return;
   const list = notesOf(sid, sec.id); if (!list.length) return;
@@ -1905,6 +2005,7 @@ function applyHighlights() {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') noteClose(); });
 
 function route(keepScroll) {
+  if (MODEDIT && MODEDIT.box) { if (location.hash === MODEDIT.hash) return; modEnd(); } // mentre si modifica il testo non si ridisegna
   const hash = decodeURIComponent((location.hash || '').replace(/^#/, '')) || 'home';
   let view;
   const m = hash.match(/^([a-z]+)(?:-(.+))?$/);
